@@ -298,4 +298,32 @@ describe('PairingManager', () => {
     const bytes = manager['hexStringToBytes']('FF');
     expect(bytes).toEqual([-1]);
   });
+
+  it('destroys connection on timeout', async () => {
+    const debugSpy = vi.spyOn(console, 'debug').mockImplementation(() => undefined);
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const { PairingManager } = await import('~/lib/androidtv-remote/pairing/PairingManager.js');
+    const manager = new PairingManager(
+      'localhost',
+      '6467',
+      {
+        cert: 'cert',
+        key: 'key',
+      },
+      'Service'
+    );
+
+    const startPromise = manager.start();
+    const socket = tlsSockets[0];
+
+    socket.emit('timeout');
+
+    await expect(startPromise).rejects.toBe(false);
+    expect(socket.destroyedWith).toBeInstanceOf(Error);
+    expect(socket.destroyedWith?.message).toBe('Connection timeout');
+    expect(debugSpy).toHaveBeenCalledWith('Pairing connection timeout');
+
+    debugSpy.mockRestore();
+    errorSpy.mockRestore();
+  });
 });

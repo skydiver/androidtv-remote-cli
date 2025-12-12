@@ -20,6 +20,7 @@ class RemoteManager extends EventEmitter {
         port: this.port,
         host: this.host,
         rejectUnauthorized: false,
+        timeout: 10000,
       };
 
       console.debug('Start Remote Connect');

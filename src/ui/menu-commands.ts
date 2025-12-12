@@ -3,7 +3,9 @@ import MenuUI from './menu';
 
 export type ExitExecutor = () => void;
 
-const sendKeyCommand = (remote: AndroidRemote, key: RemoteKeyCode, label: string): string => {
+type RemoteKeyCodeValue = (typeof RemoteKeyCode)[keyof typeof RemoteKeyCode];
+
+const sendKeyCommand = (remote: AndroidRemote, key: RemoteKeyCodeValue, label: string): string => {
   remote.sendKey(key, RemoteDirection.SHORT);
   return `${label} command sent.`;
 };

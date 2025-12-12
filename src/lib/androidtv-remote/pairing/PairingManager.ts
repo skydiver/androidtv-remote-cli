@@ -69,11 +69,17 @@ class PairingManager extends EventEmitter {
         port: this.port,
         host: this.host,
         rejectUnauthorized: false,
+        timeout: 10000,
       };
 
       console.debug('Start Pairing Connect');
       this.client = tls.connect(options, () => {
         console.debug(this.host + ' Pairing connected');
+      });
+
+      this.client.on('timeout', () => {
+        console.debug('Pairing connection timeout');
+        this.client.destroy(new Error('Connection timeout'));
       });
 
       this.client.pairingManager = this;
