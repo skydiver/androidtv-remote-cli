@@ -75,7 +75,6 @@ vi.mock('~/lib/androidtv-remote/remote/RemoteMessageManager.js', () => ({
 
 describe('RemoteManager', () => {
   let debugSpy: ReturnType<typeof vi.spyOn>;
-  let logSpy: ReturnType<typeof vi.spyOn>;
   let errorSpy: ReturnType<typeof vi.spyOn>;
 
   beforeEach(() => {
@@ -86,7 +85,7 @@ describe('RemoteManager', () => {
     remoteMessages.parse.mockReset();
     debugSpy = vi.spyOn(console, 'debug').mockImplementation(() => undefined);
     vi.spyOn(console, 'info').mockImplementation(() => undefined);
-    logSpy = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+    vi.spyOn(console, 'log').mockImplementation(() => undefined);
     errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
   });
 
@@ -190,7 +189,7 @@ describe('RemoteManager', () => {
     expect(remoteErrorSpy).toHaveBeenCalledWith({ error: { code: 500 } });
 
     emitDelimitedMessage(socket, { unknownField: true });
-    expect(logSpy).toHaveBeenCalledWith('What else ?');
+    expect(debugSpy).toHaveBeenCalledWith('What else ?');
   });
 
   it('destroys connection on timeout', async () => {

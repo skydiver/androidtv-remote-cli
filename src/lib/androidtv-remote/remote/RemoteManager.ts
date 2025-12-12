@@ -103,7 +103,7 @@ class RemoteManager extends EventEmitter {
             //console.debug("Receive REMOTE ERROR");
             this.emit('error', { error: message.remoteError });
           } else {
-            console.log('What else ?');
+            console.debug('What else ?');
           }
           this.chunks = Buffer.from([]);
         }
