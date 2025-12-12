@@ -1,5 +1,5 @@
-import readline from 'readline';
 import enquirer from 'enquirer';
+import readline from 'readline';
 
 export type MenuAction = 'mute' | 'power' | 'home' | 'debug' | 'dpad' | 'help' | 'exit';
 

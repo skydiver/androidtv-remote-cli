@@ -1,4 +1,5 @@
-import packageInfo from '../package.json' assert { type: 'json' };
+import packageInfo from '../package.json' with { type: 'json' };
+
 import { isDebugMode, setDebugMode } from './debug';
 import { AndroidRemote } from './lib/androidtv-remote';
 import settings, { getSetting, setSetting } from './settings';

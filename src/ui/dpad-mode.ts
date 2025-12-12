@@ -3,8 +3,8 @@ import { isDebugMode } from '../debug';
 import { AndroidRemote } from '../lib/androidtv-remote';
 import MenuUI from './menu';
 import {
-  type DigitKey,
   backCommand,
+  type DigitKey,
   dpadDownCommand,
   dpadLeftCommand,
   dpadRightCommand,

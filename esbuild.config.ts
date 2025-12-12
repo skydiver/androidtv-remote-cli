@@ -1,6 +1,5 @@
 import { execSync } from 'child_process';
-import esbuild from 'esbuild';
-import { build } from 'esbuild';
+import esbuild, { build } from 'esbuild';
 
 // run `which node` at build time
 const nodePath = execSync('which node').toString().trim();

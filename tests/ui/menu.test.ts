@@ -1,7 +1,7 @@
 import { EventEmitter } from 'events';
 import readline from 'readline';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Mock } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('enquirer', () => {
   const prompt = vi.fn();

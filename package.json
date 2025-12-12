@@ -13,13 +13,12 @@
     "build": "pnpm clean && tsx esbuild.config.ts && chmod +x build/tvrc",
     "clean": "rimraf build",
     "dev": "tsx watch src/index.ts",
-    "lint:check": "biome check .",
-    "lint:fix": "biome check --fix .",
-    "lint:format": "biome format --write .",
-    "type:check": "tsc --noEmit",
+    "lint": "biome check .",
+    "lint:fix": "biome check --write .",
     "start": "tsx src/index.ts",
     "test": "vitest tests src",
-    "test:coverage": "vitest run --coverage tests src"
+    "test:coverage": "vitest run --coverage tests src",
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "conf": "^15.0.2",
@@ -30,7 +29,7 @@
     "systeminformation": "^5.27.11"
   },
   "devDependencies": {
-    "@biomejs/biome": "1.9.4",
+    "@biomejs/biome": "2.3.8",
     "@tsconfig/node22": "^22.0.2",
     "@types/crypto-js": "^4.2.2",
     "@types/node": "^22.18.8",
@@ -52,6 +51,8 @@
     "pnpm": "10.0.0"
   },
   "pnpm": {
-    "onlyBuiltDependencies": ["esbuild"]
+    "onlyBuiltDependencies": [
+      "esbuild"
+    ]
   }
 }

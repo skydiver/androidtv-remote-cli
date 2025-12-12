@@ -1,6 +1,6 @@
+import Crypto from 'crypto-js';
 import EventEmitter from 'events';
 import tls from 'tls';
-import Crypto from 'crypto-js';
 import { pairingMessageManager } from './PairingMessageManager.js';
 
 class PairingManager extends EventEmitter {
