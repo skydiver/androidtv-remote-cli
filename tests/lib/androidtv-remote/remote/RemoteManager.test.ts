@@ -384,4 +384,18 @@ describe('RemoteManager', () => {
     manager.stop();
     expect(socket.destroyedWith).toBeUndefined();
   });
+
+  it('stops reconnecting after max attempts reached', async () => {
+    const manager = await getManager();
+    const maxReconnectErrorSpy = vi.fn();
+    manager.on('error', maxReconnectErrorSpy);
+
+    // Set reconnect attempts to max (5)
+    manager['reconnectAttempts'] = 5;
+
+    await manager['attemptReconnect']();
+
+    expect(errorSpy).toHaveBeenCalledWith('host Max reconnection attempts (5) reached, giving up');
+    expect(maxReconnectErrorSpy).toHaveBeenCalledWith('Max reconnection attempts reached');
+  });
 });

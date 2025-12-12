@@ -2,6 +2,8 @@ import EventEmitter from 'events';
 import tls from 'tls';
 import { remoteMessageManager } from './RemoteMessageManager.js';
 
+const MAX_RECONNECT_ATTEMPTS = 5;
+
 class RemoteManager extends EventEmitter {
   constructor(host, port, certs) {
     super();
@@ -10,6 +12,7 @@ class RemoteManager extends EventEmitter {
     this.certs = certs;
     this.chunks = Buffer.from([]);
     this.error = null;
+    this.reconnectAttempts = 0;
   }
 
   async start() {
@@ -39,6 +42,7 @@ class RemoteManager extends EventEmitter {
 
       this.client.on('secureConnect', () => {
         console.debug(this.host + ' Remote secureConnect');
+        this.reconnectAttempts = 0;
         resolve(true);
       });
 
@@ -107,31 +111,24 @@ class RemoteManager extends EventEmitter {
 
       this.client.on('close', async (hasError) => {
         console.info(this.host + ' Remote Connection closed ', hasError);
+        const errorCode = this.error?.code ?? 'UNKNOWN';
+
         if (hasError) {
-          reject(this.error.code);
-          if (this.error.code === 'ECONNRESET') {
+          reject(errorCode);
+          if (errorCode === 'ECONNRESET') {
             this.emit('unpaired');
-          } else if (this.error.code === 'ECONNREFUSED') {
-            // L'appareil n'est pas encore prêt : on relance
-            await new Promise((resolve) => setTimeout(resolve, 1000));
-            await this.start().catch((error) => {
-              console.error(error);
-            });
-          } else if (this.error.code === 'EHOSTDOWN') {
-            // L'appareil est down, on ne fait rien
+          } else if (errorCode === 'ECONNREFUSED') {
+            // Device not ready yet, retry
+            await this.attemptReconnect();
+          } else if (errorCode === 'EHOSTDOWN') {
+            // Device is down, do nothing
           } else {
-            // Dans le doute on redémarre
-            await new Promise((resolve) => setTimeout(resolve, 1000));
-            await this.start().catch((error) => {
-              console.error(error);
-            });
+            // Unknown error, attempt reconnect
+            await this.attemptReconnect();
           }
         } else {
-          // Si pas d'erreur on relance. Si elle s'est éteinte alors une erreur empéchera de relancer encore
-          await new Promise((resolve) => setTimeout(resolve, 1000));
-          await this.start().catch((error) => {
-            console.error(error);
-          });
+          // No error, reconnect to maintain connection
+          await this.attemptReconnect();
         }
       });
 
@@ -157,6 +154,26 @@ class RemoteManager extends EventEmitter {
 
   sendAppLink(app_link) {
     this.client.write(remoteMessageManager.createRemoteRemoteAppLinkLaunchRequest(app_link));
+  }
+
+  async attemptReconnect() {
+    if (this.reconnectAttempts >= MAX_RECONNECT_ATTEMPTS) {
+      console.error(
+        `${this.host} Max reconnection attempts (${MAX_RECONNECT_ATTEMPTS}) reached, giving up`
+      );
+      this.emit('error', 'Max reconnection attempts reached');
+      return;
+    }
+
+    this.reconnectAttempts++;
+    console.debug(
+      `${this.host} Reconnecting (attempt ${this.reconnectAttempts}/${MAX_RECONNECT_ATTEMPTS})...`
+    );
+
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    await this.start().catch((error) => {
+      console.error(error);
+    });
   }
 
   stop() {
