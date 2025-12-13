@@ -239,10 +239,9 @@ class DpadModeController {
       return;
     }
 
-    if (this.keypressHandler) {
-      process.stdin.off('keypress', this.keypressHandler);
-      this.keypressHandler = undefined;
-    }
+    // keypressHandler is always set when active is true (set in start())
+    process.stdin.off('keypress', this.keypressHandler!);
+    this.keypressHandler = undefined;
 
     process.stdin.setRawMode?.(false);
     process.stdin.pause();

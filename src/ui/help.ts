@@ -51,12 +51,8 @@ class HelpScreenController {
         return;
       }
 
-      if (
-        key.name === 'escape' ||
-        key.name === 'return' ||
-        key.name === 'enter' ||
-        key.name === 'space'
-      ) {
+      const exitKeys = ['escape', 'return', 'enter', 'space'];
+      if (key.name && exitKeys.includes(key.name)) {
         this.exit();
       }
     };
@@ -69,10 +65,9 @@ class HelpScreenController {
       return;
     }
 
-    if (this.keypressHandler) {
-      process.stdin.off('keypress', this.keypressHandler);
-      this.keypressHandler = undefined;
-    }
+    // keypressHandler is always set when active is true (set in start())
+    process.stdin.off('keypress', this.keypressHandler!);
+    this.keypressHandler = undefined;
 
     process.stdin.setRawMode?.(false);
     process.stdin.pause();

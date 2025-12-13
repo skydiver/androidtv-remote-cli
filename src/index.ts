@@ -90,10 +90,8 @@ let dpadMode: DpadModeController | null = null;
 let helpScreen: HelpScreenController | null = null;
 let lastStatusBase = 'Select an option';
 
-function formatStatus(message?: string): string {
-  if (message !== undefined) {
-    lastStatusBase = message;
-  }
+function formatStatus(message: string): string {
+  lastStatusBase = message;
   menu.setDebugStatus(`Debug: ${isDebugMode() ? 'On' : 'Off'}`);
   return lastStatusBase;
 }

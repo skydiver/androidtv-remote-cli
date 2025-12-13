@@ -128,6 +128,19 @@ describe('DpadModeController', () => {
     expect(consoleLogSpy).not.toHaveBeenCalled();
   });
 
+  it('skips menu.start when menu is already running on TTY fallback', () => {
+    const { controller, menu, formatStatus } = createController();
+    formatStatus.mockReturnValue('fallback');
+    menu.isRunning.mockReturnValue(true);
+
+    stdinStub.isTTY = false;
+
+    controller.start();
+
+    expect(menu.setStatus).toHaveBeenCalled();
+    expect(menu.start).not.toHaveBeenCalled();
+  });
+
   it('initializes key listeners and processes controls', () => {
     const { controller, menu, exitApp, remote } = createController();
     const emitSpy = vi.spyOn(readline, 'emitKeypressEvents').mockImplementation(() => undefined);

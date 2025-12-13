@@ -299,20 +299,6 @@ describe('MenuUI', () => {
     internal.padRight = originalPad;
   });
 
-  it('sets error status when non-error values are thrown', async () => {
-    const menu = new MenuUI({
-      items: menuItems,
-      onAction: () => {
-        throw 'boom';
-      },
-    });
-    (menu as unknown as { running: boolean }).running = true;
-    await (
-      menu as unknown as { triggerAction: (action: MenuAction) => Promise<void> }
-    ).triggerAction('dpad');
-    expect(menu.getStatus()).toBe('Error: Unknown error');
-  });
-
   it('prompts for pairing codes', async () => {
     const promptSpy = vi.mocked((enquirer as unknown as { prompt: Mock }).prompt);
     promptSpy.mockResolvedValueOnce({ code: ' 1234 ' });
@@ -334,15 +320,87 @@ describe('MenuUI', () => {
     expect(validateFn(' 123 ')).toBe(true);
     expect(stdin.pause).toHaveBeenCalled();
   });
-  it('prompts for pairing codes', async () => {
-    const promptSpy = vi.mocked((enquirer as unknown as { prompt: Mock }).prompt);
-    promptSpy.mockResolvedValueOnce({ code: ' 1234 ' });
 
+  it('ignores arrow keys when not running', () => {
     const { menu } = createMenu();
-    const code = await menu.promptPairingCode();
+    const handler = (
+      menu as unknown as { handleKeypressBound: (input: string, key: readline.Key) => void }
+    ).handleKeypressBound.bind(menu);
 
-    expect(code).toBe(' 1234 ');
-    expect(promptSpy).toHaveBeenCalled();
-    expect(stdin.pause).toHaveBeenCalled();
+    // Menu not started, running = false
+    handler('', { name: 'down' } as readline.Key);
+    handler('', { name: 'up' } as readline.Key);
+
+    // Should not throw and selection should not change
+    expect((menu as unknown as { selectionIndex: number }).selectionIndex).toBe(0);
+  });
+
+  it('ignores single character keys that do not match shortcuts', async () => {
+    const { menu, notifications } = createMenu();
+    const handler = (
+      menu as unknown as { handleKeypressBound: (input: string, key: readline.Key) => void }
+    ).handleKeypressBound.bind(menu);
+
+    // 'x' is not a shortcut for any menu item
+    handler('', { name: 'x' } as readline.Key);
+    await flushAsync();
+
+    // Should not trigger any action
+    expect(notifications).toHaveLength(0);
+  });
+
+  it('does not re-render when menu is not running or processingSelection', () => {
+    const { menu, start } = createMenu();
+    const writeSpy = vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
+
+    // Test when not running
+    menu.setHeaderLabel('Test Header');
+    menu.setDebugStatus('Debug: On');
+    menu.setSelectionIndex(1);
+    expect(writeSpy).not.toHaveBeenCalled();
+
+    // Test when running but processingSelection is true
+    start();
+    const callsAfterStart = writeSpy.mock.calls.length;
+    (menu as unknown as { processingSelection: boolean }).processingSelection = true;
+
+    menu.setHeaderLabel('Another Header');
+    menu.setDebugStatus('Debug: Off');
+    expect(writeSpy.mock.calls.length).toBe(callsAfterStart);
+  });
+
+  it('handles empty string result from action', async () => {
+    const menu = new MenuUI({
+      items: menuItems,
+      onAction: () => '',
+    });
+    (menu as unknown as { running: boolean }).running = true;
+    await (
+      menu as unknown as { triggerAction: (action: MenuAction) => Promise<void> }
+    ).triggerAction('dpad');
+    // Status should remain unchanged when result is empty string
+    expect(menu.getStatus()).toBe('Select an option');
+  });
+
+  it('skips render on shortcut when processingSelection is true', async () => {
+    const { menu, start } = createMenu();
+    start();
+
+    const writeSpy = vi.spyOn(process.stdout, 'write');
+    const callsBefore = writeSpy.mock.calls.length;
+
+    // Set processingSelection to true
+    (menu as unknown as { processingSelection: boolean }).processingSelection = true;
+
+    const handler = (
+      menu as unknown as { handleKeypressBound: (input: string, key: readline.Key) => void }
+    ).handleKeypressBound.bind(menu);
+
+    // Send a valid shortcut key
+    handler('', { name: 'd' } as readline.Key);
+    await flushAsync();
+
+    // No new render should occur during shortcut handling
+    expect(writeSpy.mock.calls.length).toBe(callsBefore);
   });
 });

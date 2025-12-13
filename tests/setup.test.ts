@@ -13,29 +13,26 @@ type SocketEvent = 'connect' | 'timeout' | 'error';
 let socketEventToTrigger: SocketEvent = 'connect';
 
 vi.mock('net', () => {
-  const createMockSocket = () => {
-    const handlers: Record<string, (() => void)[]> = {};
-    return {
-      setTimeout: vi.fn(),
-      on: vi.fn((event: string, handler: () => void) => {
-        handlers[event] = handlers[event] || [];
-        handlers[event].push(handler);
-        if (event === socketEventToTrigger) {
-          setTimeout(handler, 0);
-        }
-        return createMockSocket();
-      }),
-      connect: vi.fn(),
-      removeAllListeners: vi.fn(),
-      destroy: vi.fn(),
-    };
-  };
+  class MockSocket {
+    handlers: Record<string, (() => void)[]> = {};
+    setTimeout = vi.fn();
+    connect = vi.fn();
+    removeAllListeners = vi.fn();
+    destroy = vi.fn();
+
+    on(event: string, handler: () => void) {
+      this.handlers[event] = this.handlers[event] || [];
+      this.handlers[event].push(handler);
+      if (event === socketEventToTrigger) {
+        setTimeout(handler, 0);
+      }
+      return this;
+    }
+  }
 
   return {
-    default: {
-      Socket: vi.fn(() => createMockSocket()),
-    },
-    Socket: vi.fn(() => createMockSocket()),
+    default: { Socket: MockSocket },
+    Socket: MockSocket,
   };
 });
 

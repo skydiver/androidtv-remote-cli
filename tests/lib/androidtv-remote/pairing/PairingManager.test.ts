@@ -93,6 +93,7 @@ vi.mock('crypto-js', () => ({
 
 describe('PairingManager', () => {
   const buildChunk = () => Buffer.from([3, 1, 2, 3]);
+  const buildIncompleteChunk = () => Buffer.from([5, 1, 2]); // First byte says 5 more bytes, but only 2 follow
 
   beforeEach(() => {
     tlsConnect.mockClear();
@@ -153,6 +154,32 @@ describe('PairingManager', () => {
       Buffer.from('option'),
       Buffer.from('config'),
     ]);
+    debugSpy.mockRestore();
+  });
+
+  it('buffers incomplete data until complete message arrives', async () => {
+    const debugSpy = vi.spyOn(console, 'debug').mockImplementation(() => undefined);
+    const { PairingManager } = await import('~/lib/androidtv-remote/pairing/PairingManager.js');
+    const manager = new PairingManager(
+      'localhost',
+      '6467',
+      {
+        cert: 'cert',
+        key: 'key',
+      },
+      'Service'
+    );
+
+    manager.start();
+    const socket = tlsSockets[0];
+    socket.emit('secureConnect');
+
+    // Send incomplete data (first byte says 5, but length is 3, so 5 !== 3-1=2)
+    socket.emit('data', buildIncompleteChunk());
+
+    // Parse should not have been called yet
+    expect(pairingMessages.parse).not.toHaveBeenCalled();
+
     debugSpy.mockRestore();
   });
 

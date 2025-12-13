@@ -110,6 +110,32 @@ describe('RemoteManager', () => {
     socket.emit('data', buffer);
   };
 
+  it('buffers incomplete data until complete message arrives', async () => {
+    const manager = await getManager();
+    const startPromise = manager.start();
+    const socket = tlsState.sockets[0];
+    socket.emit('secureConnect');
+    await expect(startPromise).resolves.toBe(true);
+
+    // Send incomplete data (first byte says 5 bytes expected, but only 3 sent)
+    const incompleteBuffer = Buffer.from([5, 1, 2]);
+    socket.emit('data', incompleteBuffer);
+
+    // Parse should not have been called yet
+    expect(remoteMessages.parse).not.toHaveBeenCalled();
+
+    // Send remaining data to complete the message
+    remoteMessages.parse.mockImplementationOnce(() => ({
+      remoteConfigure: { val: 1 },
+      toJSON: () => ({ remoteConfigure: { val: 1 } }),
+    }));
+    const remainingBuffer = Buffer.from([3, 4, 5]);
+    socket.emit('data', remainingBuffer);
+
+    // Now parse should have been called
+    expect(remoteMessages.parse).toHaveBeenCalled();
+  });
+
   it('resolves on secure connect and handles configure handshake', async () => {
     const readySpy = vi.fn();
     const manager = await getManager();

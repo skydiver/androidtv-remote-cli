@@ -116,6 +116,7 @@ describe('AndroidRemote', () => {
 
   afterEach(() => {
     vi.useRealTimers();
+    vi.restoreAllMocks();
   });
 
   it('generates certificate and forwards events when starting without existing cert', async () => {
@@ -304,5 +305,38 @@ describe('AndroidRemote', () => {
 
     const snapshot = remote.getCertificate();
     expect(snapshot).toEqual({ key: 'initial-key', cert: 'initial-cert' });
+  });
+
+  it('forwards volume, current_app, and unpaired events from remote manager', async () => {
+    vi.useFakeTimers();
+    const { AndroidRemote } = await import('~/lib/androidtv-remote/index.js');
+
+    const remote = new AndroidRemote('host', {
+      cert: { key: 'key', cert: 'cert' },
+    });
+
+    const volumeSpy = vi.fn();
+    const currentAppSpy = vi.fn();
+    const unpairedSpy = vi.fn();
+    remote.on('volume', volumeSpy);
+    remote.on('current_app', currentAppSpy);
+    remote.on('unpaired', unpairedSpy);
+
+    mockState.remoteStartResult = true;
+    const startPromise = remote.start();
+    await vi.runAllTimersAsync();
+    await startPromise;
+
+    const remoteManager = remote['remoteManager'] as EventEmitter | undefined;
+    expect(remoteManager).toBeDefined();
+
+    remoteManager?.emit('volume', { level: 50, max: 100 });
+    expect(volumeSpy).toHaveBeenCalledWith({ level: 50, max: 100 });
+
+    remoteManager?.emit('current_app', 'com.netflix.app');
+    expect(currentAppSpy).toHaveBeenCalledWith('com.netflix.app');
+
+    remoteManager?.emit('unpaired');
+    expect(unpairedSpy).toHaveBeenCalled();
   });
 });

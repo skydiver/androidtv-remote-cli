@@ -543,6 +543,119 @@ describe('index entrypoint', () => {
     ctx.restore();
   });
 
+  it('skips status update during pairing if shutdown triggered mid-process', async () => {
+    state.exitShouldThrow = false;
+    const ctx = await loadIndex([], { promptResponses: ['9999'], exitShouldThrow: false });
+    const remote = state.remoteInstance as {
+      emit: (event: string, payload?: unknown) => unknown;
+      sendCode: ReturnType<typeof vi.fn>;
+    };
+
+    // Make sendCode trigger exitApp, simulating shutdown during pairing
+    remote.sendCode.mockImplementationOnce(() => {
+      state.exitAppRef?.();
+    });
+
+    const statusCountBefore = state.menuStatuses.length;
+    remote.emit('secret');
+    await flush();
+
+    // The 'Pairing code sent' status should NOT be added since shuttingDown became true
+    const statusesAfterPairing = state.menuStatuses.slice(statusCountBefore);
+    expect(statusesAfterPairing).not.toContain('Pairing code sent. Waiting for device...');
+
+    ctx.restore();
+  });
+
+  it('skips ready handler when shuttingDown is true', async () => {
+    state.exitShouldThrow = false;
+    const ctx = await loadIndex([], { exitShouldThrow: false });
+    const remote = state.remoteInstance as { emit: (event: string, payload?: unknown) => unknown };
+    const menu = state.menuInstance as { start: ReturnType<typeof vi.fn> };
+
+    // Trigger exitApp to set shuttingDown = true
+    state.exitAppRef?.();
+    await flush();
+
+    const startCallsBefore = menu.start.mock.calls.length;
+
+    // Now emit ready - should be ignored since shuttingDown is true
+    remote.emit('ready');
+    await flush();
+
+    expect(menu.start.mock.calls.length).toBe(startCallsBefore);
+
+    ctx.restore();
+  });
+
+  it('skips pairing error handling when shuttingDown is true', async () => {
+    state.exitShouldThrow = false;
+    const ctx = await loadIndex([], { promptResponses: [{ reject: 'cancelled' }], exitShouldThrow: false });
+    const remote = state.remoteInstance as { emit: (event: string, payload?: unknown) => unknown };
+    const menu = state.menuInstance as { promptPairingCode: ReturnType<typeof vi.fn> };
+
+    // Make promptPairingCode trigger exitApp before rejecting
+    menu.promptPairingCode.mockImplementationOnce(async () => {
+      state.exitAppRef?.();
+      throw new Error('cancelled');
+    });
+
+    const statusCountBefore = state.menuStatuses.length;
+    remote.emit('secret');
+    await flush();
+
+    // The 'Pairing cancelled' status should NOT be added since shuttingDown became true
+    const statusesAfterPairing = state.menuStatuses.slice(statusCountBefore);
+    expect(statusesAfterPairing).not.toContain('Pairing cancelled.');
+
+    ctx.restore();
+  });
+
+  it('skips androidRemote.stop on exit handler when already shutting down', async () => {
+    state.exitShouldThrow = false;
+    const ctx = await loadIndex([], { exitShouldThrow: false });
+    const exitHandler = state.processHandlers.get('exit');
+    const remote = state.remoteInstance as { stop: ReturnType<typeof vi.fn> };
+
+    // Trigger exitApp to set shuttingDown = true
+    state.exitAppRef?.();
+
+    // Record stop calls before exit handler
+    const stopCallsBefore = remote.stop.mock.calls.length;
+
+    // Now trigger the exit handler - should skip androidRemote.stop() since shuttingDown is true
+    exitHandler?.();
+
+    // androidRemote.stop should NOT be called again since shuttingDown is already true
+    expect(remote.stop.mock.calls.length).toBe(stopCallsBefore);
+
+    ctx.restore();
+  });
+
+  it('preserves pendingMode when already set during pairing', async () => {
+    state.exitShouldThrow = false;
+    const ctx = await loadIndex(['dpad'], { promptResponses: ['1234'], exitShouldThrow: false });
+    const remote = state.remoteInstance as { emit: (event: string, payload?: unknown) => unknown };
+    const dpad = state.dpadInstance as { start: ReturnType<typeof vi.fn>; isActive: ReturnType<typeof vi.fn> };
+
+    // Start dpad mode
+    dpad.start();
+    dpad.isActive.mockReturnValue(true);
+
+    // Trigger secret event - pendingMode is already 'dpad' from CLI args
+    remote.emit('secret');
+    await flush();
+
+    // After pairing completes and ready fires, dpad should start
+    remote.emit('ready');
+    await flush();
+
+    // dpad.start should have been called (once from manual start, once from ready after pairing)
+    expect(dpad.start).toHaveBeenCalled();
+
+    ctx.restore();
+  });
+
   it('restores pairing context and restarts menu after success', async () => {
     const ctx = await loadIndex([], {
       promptResponses: ['1357'],

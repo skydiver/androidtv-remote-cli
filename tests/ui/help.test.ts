@@ -191,6 +191,7 @@ describe('HelpScreenController', () => {
       expect(keypressHandler).toBeUndefined();
     };
 
+    exitWithKey({ name: 'escape' });
     exitWithKey({ name: 'return' });
     exitWithKey({ name: 'enter' });
     exitWithKey({ name: 'space' });
@@ -215,5 +216,21 @@ describe('HelpScreenController', () => {
 
     expect(stdinStub.setRawMode).not.toHaveBeenCalled();
     expect(stdinStub.pause).not.toHaveBeenCalled();
+  });
+
+  it('ignores non-exit keypresses', () => {
+    const { controller } = createController();
+    vi.spyOn(readline, 'emitKeypressEvents').mockImplementation(() => undefined);
+
+    controller.start();
+    expect(controller.isActive()).toBe(true);
+
+    // Test key object with no name property
+    emitKeypress({});
+    expect(controller.isActive()).toBe(true);
+
+    // Test key that is not an exit key
+    emitKeypress({ name: 'x' });
+    expect(controller.isActive()).toBe(true);
   });
 });
