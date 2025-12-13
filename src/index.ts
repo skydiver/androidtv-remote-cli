@@ -15,6 +15,25 @@ import { exitCommand, homeCommand, muteCommand, powerCommand } from './ui/menu-c
 const cliArgs = process.argv.slice(2);
 const primaryCommand = cliArgs[0];
 
+if (primaryCommand === '--help' || primaryCommand === '-h') {
+  const version = typeof packageInfo.version === 'string' ? packageInfo.version : 'unknown';
+  console.log(`Android TV Remote CLI v${version}
+
+No ADB required - connects directly to your TV over the network.
+
+Usage: tvrc [command] [flags]
+
+Commands:
+  (none)        Start interactive menu
+  dpad          Jump directly to D-pad controls
+  config        Print config file path and exit
+
+Flags:
+  -h, --help    Show this help message
+`);
+  process.exit(0);
+}
+
 if (primaryCommand === 'config') {
   const lines = [
     'Android TV Remote CLI Configuration',
@@ -65,8 +84,7 @@ const androidRemote = new AndroidRemote(host, options);
 
 type PendingMode = 'dpad' | 'help' | null;
 
-let pendingMode: PendingMode =
-  primaryCommand === 'dpad' ? 'dpad' : primaryCommand === 'help' ? 'help' : null;
+let pendingMode: PendingMode = primaryCommand === 'dpad' ? 'dpad' : null;
 
 const menuItems: MenuItem[] = [
   { label: '🎮  D-pad Controls', action: 'dpad', shortcut: 'd' },
@@ -130,11 +148,6 @@ helpScreen = new HelpScreenController({
 });
 
 setDebugMode(false);
-
-if (pendingMode === 'help') {
-  pendingMode = null;
-  helpScreen.start();
-}
 
 async function handleMenuAction(action: MenuAction): Promise<string | void> {
   switch (action) {

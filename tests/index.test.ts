@@ -328,6 +328,37 @@ describe('index entrypoint', () => {
     ctx.restore();
   });
 
+  it('prints help message with --help flag', async () => {
+    const ctx = await loadIndex(['--help'], { packageVersion: '1.2.3' });
+    expect(ctx.importError).toBeInstanceOf(Error);
+    expect((ctx.importError as Error).message).toBe('exit:0');
+    expect(state.ensureHost).not.toHaveBeenCalled();
+    expect(ctx.logSpy).toHaveBeenCalled();
+    const output = (ctx.logSpy.mock.calls[0]?.[0] ?? '') as string;
+    expect(output).toContain('Android TV Remote CLI v1.2.3');
+    expect(output).toContain('No ADB required');
+    expect(output).toContain('Usage: tvrc [command] [flags]');
+    expect(output).toContain('-h, --help');
+    ctx.restore();
+  });
+
+  it('prints help message with -h flag', async () => {
+    const ctx = await loadIndex(['-h'], { packageVersion: '1.2.3' });
+    expect(ctx.importError).toBeInstanceOf(Error);
+    expect((ctx.importError as Error).message).toBe('exit:0');
+    expect(state.ensureHost).not.toHaveBeenCalled();
+    ctx.restore();
+  });
+
+  it('prints help with unknown version when version is not a string', async () => {
+    const ctx = await loadIndex(['--help'], { packageVersion: 123 });
+    expect(ctx.importError).toBeInstanceOf(Error);
+    expect((ctx.importError as Error).message).toBe('exit:0');
+    const output = (ctx.logSpy.mock.calls[0]?.[0] ?? '') as string;
+    expect(output).toContain('Android TV Remote CLI vunknown');
+    ctx.restore();
+  });
+
   it('aborts setup when ensureHost fails', async () => {
     const failure = new Error('host lookup failed');
     const ctx = await loadIndex([], { ensureHost: () => Promise.reject(failure) });
@@ -508,16 +539,6 @@ describe('index entrypoint', () => {
     ctx.restore();
   });
 
-  it('starts help screen when requested on launch', async () => {
-    const ctx = await loadIndex(['help']);
-    expect(ctx.importError).toBeUndefined();
-    const remote = state.remoteInstance as { emit: (event: string) => unknown };
-    remote.emit('ready');
-    await flush();
-    expect((state.helpInstance as { start: ReturnType<typeof vi.fn> }).start).toHaveBeenCalled();
-    ctx.restore();
-  });
-
   it('falls back to unknown app version when package version is not a string', async () => {
     const ctx = await loadIndex([], { packageVersion: 42, exitShouldThrow: false });
     expect(state.helpAppVersion).toBe('unknown');
@@ -656,7 +677,7 @@ describe('index entrypoint', () => {
     ctx.restore();
   });
 
-  it('restores pairing context and restarts menu after success', async () => {
+  it('restores help mode after pairing when user was viewing help', async () => {
     const ctx = await loadIndex([], {
       promptResponses: ['1357'],
       exitShouldThrow: false,
@@ -677,6 +698,31 @@ describe('index entrypoint', () => {
       2
     );
     ctx.restore();
+  });
+
+  it('does not start menu when help screen is active on ready', async () => {
+    const ctx = await loadIndex([], { exitShouldThrow: false });
+    const remote = state.remoteInstance as { emit: (event: string) => unknown };
+    const menu = state.menuInstance as { start: ReturnType<typeof vi.fn> };
+    const helpInstance = state.helpInstance as { start: ReturnType<typeof vi.fn>; isActive: ReturnType<typeof vi.fn> };
+
+    // Simulate help screen becoming active
+    helpInstance.isActive.mockReturnValue(true);
+
+    const menuStartsBefore = menu.start.mock.calls.length;
+    remote.emit('ready');
+    await flush();
+
+    // Menu should not start since help is active
+    expect(menu.start.mock.calls.length).toBe(menuStartsBefore);
+    ctx.restore();
+  });
+
+  it('restores pairing context and restarts menu after success', async () => {
+    const ctx = await loadIndex([], {
+      promptResponses: ['1357'],
+      exitShouldThrow: false,
+    });
 
     const ctx2 = await loadIndex([], {
       promptResponses: ['2468'],
