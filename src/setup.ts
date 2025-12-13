@@ -1,6 +1,6 @@
 import enquirer from 'enquirer';
 import net from 'net';
-import { getSetting, setSetting } from './settings';
+import { deleteSetting, getSetting, setSetting } from './settings';
 
 const ipv4Pattern = /^(25[0-5]|2[0-4]\d|1\d{2}|[1-9]?\d)(\.(25[0-5]|2[0-4]\d|1\d{2}|[1-9]?\d)){3}$/;
 const REMOTE_PORT = 6466;
@@ -93,6 +93,8 @@ export async function ensureHost(): Promise<string> {
 
     const newHost = await promptForHost();
     setSetting('host', newHost);
+    // Clear stored certificate when IP changes - new TV requires new pairing
+    deleteSetting('cert');
     return ensureHost();
   }
 

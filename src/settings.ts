@@ -16,6 +16,13 @@ export const setSetting = (key: string, value: unknown): void => {
 };
 
 /*****************************************************************************
+ * Deletes a setting value by key.
+ ****************************************************************************/
+export const deleteSetting = (key: string): void => {
+  settings.delete(key);
+};
+
+/*****************************************************************************
  * Retrieves a setting value by key.
  ****************************************************************************/
 export const getSetting = <T = unknown>(key: string, defaultValue?: T): T | undefined => {

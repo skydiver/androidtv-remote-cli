@@ -54,6 +54,10 @@ vi.mock('conf', () => {
       }
       return defaultValue;
     }
+
+    delete(key: string) {
+      store.delete(key);
+    }
   }
 
   return {
