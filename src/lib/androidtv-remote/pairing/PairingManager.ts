@@ -68,7 +68,10 @@ class PairingManager extends EventEmitter {
         cert: this.certs.cert,
         port: this.port,
         host: this.host,
-        rejectUnauthorized: false,
+        // Android TV uses self-signed certificates that cannot be verified against a CA.
+        // This is required for the protocol to work - the TV and client mutually authenticate
+        // using certificates exchanged during the pairing process.
+        rejectUnauthorized: false, // lgtm[js/disabling-certificate-validation]
         timeout: 10000,
       };
 
